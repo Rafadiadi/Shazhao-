@@ -1,6 +1,6 @@
+import { t, squareName, pieceName } from './text.js';
 import { h, settings, tap } from './base.js';
 
-const names = { p: 'pion', n: 'kuda', b: 'gajah', r: 'benteng', q: 'menteri', k: 'raja' };
 const files = 'abcdefgh';
 
 export function placement(fen) {
@@ -16,7 +16,7 @@ export function placement(fen) {
 export class Board {
   constructor({ side = 0, onmove = null } = {}) {
     this.side = side; this.onmove = onmove; this.legal = []; this.pieces = {}; this.images = new Map(); this.chosen = null; this.focus = null;
-    this.squares = h('div', { class: 'squares', role: 'grid', 'aria-label': 'Papan catur' });
+    this.squares = h('div', { class: 'squares', role: 'grid', 'aria-label': t('board') });
     this.layer = h('div', { class: 'pieces' });
     this.node = h('div', { class: 'board' }, this.squares, this.layer);
     this.squares.addEventListener('pointerdown', e => this.press(e));
@@ -69,7 +69,7 @@ export class Board {
       cell.classList.toggle('check', check === name);
       cell.classList.toggle('mark', marks.includes(name));
       cell.classList.toggle('own', !!this.onmove && legal.some(m => m.startsWith(name)));
-      cell.setAttribute('aria-label', piece ? `${name}, ${names[piece.toLowerCase()]} ${piece < 'a' ? 'putih' : 'hitam'}` : name);
+      cell.setAttribute('aria-label', squareName(name, piece?.toLowerCase(), piece < 'a'));
     }
     this.goals();
   }
@@ -105,8 +105,8 @@ export class Board {
     return new Promise(resolve => {
       const done = kind => { box.remove(); resolve(kind); };
       const white = this.turn === 0;
-      const box = h('div', { class: 'promote', role: 'dialog', 'aria-label': 'Pilih bidak promosi', onclick: e => { if (e.target === box) done(null); }, onkeydown: e => { if (e.key === 'Escape') done(null); } },
-        [...'qrbn'].map(kind => h('button', { type: 'button', 'aria-label': names[kind], onclick: () => done(kind) }, h('img', { src: picture(white ? kind.toUpperCase() : kind), alt: '' }))));
+      const box = h('div', { class: 'promote', role: 'dialog', 'aria-label': t('choose-promotion'), onclick: e => { if (e.target === box) done(null); }, onkeydown: e => { if (e.key === 'Escape') done(null); } },
+        [...'qrbn'].map(kind => h('button', { type: 'button', 'aria-label': pieceName(kind), onclick: () => done(kind) }, h('img', { src: picture(white ? kind.toUpperCase() : kind), alt: '' }))));
       this.node.append(box);
       box.firstChild.focus();
     });
@@ -158,7 +158,7 @@ const picture = c => `pieces/${c < 'a' ? 'w' : 'b'}${c.toUpperCase()}.svg`;
 
 /** The list of moves; choose(ply) shows the position after that many moves. */
 export function moveList(sans, current, choose, slips = []) {
-  const list = h('div', { class: 'moves', 'aria-label': 'Daftar langkah' });
+  const list = h('div', { class: 'moves', 'aria-label': t('moves') });
   sans.forEach((san, i) => {
     if (i % 2 === 0) list.append(h('span', {}, `${i / 2 + 1}.`));
     list.append(h('button', { type: 'button', class: slips.includes(i) ? 'slip' : undefined, 'aria-current': current === i + 1 ? 'true' : undefined, onclick: () => choose(i + 1) }, san));

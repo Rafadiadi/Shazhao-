@@ -46,7 +46,7 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Shāzhāo gagal dibuka");
+        .expect("Shāzhāo could not start");
 }
 
 #[tauri::command]
@@ -69,16 +69,29 @@ fn app_info(app: AppHandle) -> AppInfo { AppInfo { version: app.package_info().v
 
 #[tauri::command]
 fn set_auto_update(app: AppHandle, enabled: bool) -> Result<(), String> {
-    let file = opt_out(&app).ok_or("Folder pengaturan tidak ditemukan.")?;
+    let file = opt_out(&app).ok_or("error-save|-")?;
     let work = || if !enabled { std::fs::create_dir_all(file.parent().unwrap()).and_then(|_| std::fs::write(&file, "")) } else if file.exists() { std::fs::remove_file(&file) } else { Ok(()) };
-    work().map_err(|e| format!("Pengaturan tidak bisa disimpan: {e}"))
+    work().map_err(|e| format!("error-save|{e}"))
 }
 
 #[tauri::command]
 fn open_games(app: AppHandle, core: State<'_, Arc<Core>>) -> Result<(), String> {
     let folder = core.games_folder();
-    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    app.opener().open_path(folder.display().to_string(), None::<&str>).map_err(|e| e.to_string())
+    std::fs::create_dir_all(&folder).map_err(|e| format!("error-folder|{e}"))?;
+    app.opener().open_path(folder.display().to_string(), None::<&str>).map_err(|e| format!("error-folder|{e}"))
+}
+
+/// The few sentences Windows shows itself, outside the page.
+struct Words { ask: [&'static str; 2], title: &'static str, yes: &'static str, later: &'static str, loading: &'static str, installing: &'static str, failed: &'static str, failed_title: &'static str }
+
+fn words(app: &AppHandle) -> Words {
+    let mut language = app.state::<Arc<Core>>().language();
+    if language.is_empty() { language = sys_locale::get_locale().unwrap_or_default(); }
+    if language.starts_with("id") || language.starts_with("ms") {
+        Words { ask: ["sudah tersedia. Unduh dan pasang sekarang?", "Aplikasi ditutup sebentar saat memasang, lalu terbuka lagi. Partai dan latihanmu tetap tersimpan."], title: "Versi baru", yes: "Perbarui", later: "Nanti", loading: "mengunduh pembaruan", installing: "memasang pembaruan", failed: "Pembaruan gagal diunduh. Versi ini tetap bisa dipakai. Coba lagi lewat Pengaturan.", failed_title: "Pembaruan gagal" }
+    } else {
+        Words { ask: ["is available. Download and install it now?", "The app closes for a moment while it installs, then opens again. Your games and exercises are kept."], title: "New version", yes: "Update", later: "Later", loading: "downloading update", installing: "installing update", failed: "The update could not be downloaded. This version still works. Try again from Settings.", failed_title: "Update failed" }
+    }
 }
 
 /// True when a newer version exists and the player chose to wait.
@@ -88,12 +101,13 @@ async fn check_update(app: AppHandle) -> Result<bool, String> { update(&app).awa
 /// Asks first, because installing closes the app. Games are already on disk.
 async fn update(app: &AppHandle) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
     let Some(update) = app.updater()?.check().await? else { return Ok(false) };
+    let words = words(app);
     let (answer, answered) = std::sync::mpsc::channel();
     let news = update.body.as_deref().map(str::trim).filter(|x| !x.is_empty()).map(|x| format!("{x}\n\n")).unwrap_or_default();
     app.dialog()
-        .message(format!("Shāzhāo versi {} sudah tersedia. Unduh dan pasang sekarang?\n\n{news}Aplikasi ditutup sebentar saat memasang, lalu terbuka lagi. Partai dan latihanmu tetap tersimpan.", update.version))
-        .title("Versi baru")
-        .buttons(MessageDialogButtons::OkCancelCustom("Perbarui".into(), "Nanti".into()))
+        .message(format!("Shāzhāo {} {}\n\n{news}{}", update.version, words.ask[0], words.ask[1]))
+        .title(words.title)
+        .buttons(MessageDialogButtons::OkCancelCustom(words.yes.into(), words.later.into()))
         .show(move |yes| { let _ = answer.send(yes); });
     if !tauri::async_runtime::spawn_blocking(move || answered.recv().unwrap_or(false)).await? { return Ok(true); }
     let window = app.get_webview_window("main");
@@ -102,11 +116,11 @@ async fn update(app: &AppHandle) -> Result<bool, Box<dyn std::error::Error + Sen
     let result = update.download_and_install(|chunk, total| {
         received += chunk as u64;
         let percent = total.map_or(0, |total| received * 100 / total.max(1));
-        if percent != shown { shown = percent; title(&format!("{TITLE} (mengunduh pembaruan {percent}%)")); }
-    }, || title(&format!("{TITLE} (memasang pembaruan)"))).await;
+        if percent != shown { shown = percent; title(&format!("{TITLE} ({} {percent}%)", words.loading)); }
+    }, || title(&format!("{TITLE} ({})", words.installing))).await;
     if let Err(error) = result {
         title(TITLE);
-        app.dialog().message("Pembaruan gagal diunduh. Versi ini tetap bisa dipakai. Coba lagi lewat Pengaturan.").title("Pembaruan gagal").show(|_| {});
+        app.dialog().message(words.failed).title(words.failed_title).show(|_| {});
         return Err(error.into());
     }
     app.restart();

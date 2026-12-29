@@ -98,20 +98,20 @@ impl Position {
     pub fn from_fen(fen: &str) -> Result<Position, String> {
         let mut parts = fen.split_whitespace();
         let mut p = Position { pieces: [[0; 6]; 2], colours: [0; 2], board: [NONE; 64], side: WHITE, castling: 0, en_passant: 64, halfmove: 0, fullmove: 1, key: 0 };
-        let rows: Vec<&str> = parts.next().ok_or("FEN kosong")?.split('/').collect();
-        if rows.len() != 8 { return Err("FEN harus punya 8 baris".into()); }
+        let rows: Vec<&str> = parts.next().ok_or("error-fen")?.split('/').collect();
+        if rows.len() != 8 { return Err("error-fen".into()); }
         for (row, text) in rows.iter().enumerate() {
             let mut file = 0;
             for c in text.bytes() {
                 if (b'1'..=b'8').contains(&c) { file += (c - b'0') as usize; continue; }
-                let piece = LETTERS.iter().position(|&x| x == c).ok_or("Huruf bidak di FEN tidak dikenal")?;
-                if file > 7 { return Err("Baris FEN terlalu panjang".into()); }
+                let piece = LETTERS.iter().position(|&x| x == c).ok_or("error-fen")?;
+                if file > 7 { return Err("error-fen".into()); }
                 p.put(piece / 6, piece % 6, (7 - row) * 8 + file);
                 file += 1;
             }
-            if file != 8 { return Err("Baris FEN tidak lengkap".into()); }
+            if file != 8 { return Err("error-fen".into()); }
         }
-        p.side = match parts.next().unwrap_or("w") { "w" => WHITE, "b" => BLACK, _ => return Err("Giliran di FEN salah".into()) };
+        p.side = match parts.next().unwrap_or("w") { "w" => WHITE, "b" => BLACK, _ => return Err("error-fen".into()) };
         for c in parts.next().unwrap_or("-").bytes() {
             // A right without its king and rook at home is ignored.
             let (bit, king, rook, colour) = match c { b'K' => (1, 4, 7, 0), b'Q' => (2, 4, 0, 0), b'k' => (4, 60, 63, 1), b'q' => (8, 60, 56, 1), _ => continue };
@@ -120,9 +120,9 @@ impl Position {
         if let Some(square) = parse_square(parts.next().unwrap_or("-")) { p.set_en_passant(square); }
         p.halfmove = parts.next().and_then(|x| x.parse().ok()).unwrap_or(0);
         p.fullmove = parts.next().and_then(|x| x.parse().ok()).unwrap_or(1).max(1);
-        if p.pieces[0][KING].count_ones() != 1 || p.pieces[1][KING].count_ones() != 1 { return Err("Setiap pihak harus punya satu raja".into()); }
-        if (p.pieces[0][PAWN] | p.pieces[1][PAWN]) & (at::RANK_1 | at::RANK_1 << 56) != 0 { return Err("Pion tidak boleh ada di baris 1 atau 8".into()); }
-        if p.attacked(p.king(p.side ^ 1), p.side) { return Err("Raja yang tidak melangkah sedang diskak".into()); }
+        if p.pieces[0][KING].count_ones() != 1 || p.pieces[1][KING].count_ones() != 1 { return Err("error-fen".into()); }
+        if (p.pieces[0][PAWN] | p.pieces[1][PAWN]) & (at::RANK_1 | at::RANK_1 << 56) != 0 { return Err("error-fen".into()); }
+        if p.attacked(p.king(p.side ^ 1), p.side) { return Err("error-fen".into()); }
         p.key = p.compute_key();
         Ok(p)
     }

@@ -38,7 +38,7 @@ fn related(theme: Theme) -> &'static [&'static str] {
     }
 }
 
-fn find(p: &Position, text: &str) -> Result<Move, String> { legal(p).into_iter().find(|m| m.to_string() == text).ok_or_else(|| format!("Langkah {text} tidak sah di posisi ini.")) }
+fn find(p: &Position, text: &str) -> Result<Move, String> { legal(p).into_iter().find(|m| m.to_string() == text).ok_or_else(|| "error-illegal".into()) }
 
 struct Played { positions: Vec<Position>, moves: Vec<Move> }
 
@@ -61,10 +61,10 @@ impl Played {
     /// Result and reason when the game is over.
     fn over(&self) -> Option<(&'static str, &'static str)> {
         let p = self.last();
-        if legal(p).is_empty() { return Some(if !p.in_check() { ("1/2-1/2", "Remis: tidak ada langkah sah (pat).") } else if p.side == WHITE { ("0-1", "Skakmat.") } else { ("1-0", "Skakmat.") }); }
-        if p.dead() { return Some(("1/2-1/2", "Remis: bidak yang tersisa tidak cukup untuk skakmat.")); }
-        if p.halfmove >= 100 { return Some(("1/2-1/2", "Remis: 50 langkah tanpa pion maju dan tanpa makan.")); }
-        if self.positions.iter().filter(|x| x.key == p.key).count() >= 3 { return Some(("1/2-1/2", "Remis: posisi yang sama muncul tiga kali.")); }
+        if legal(p).is_empty() { return Some(if !p.in_check() { ("1/2-1/2", "over-stalemate") } else if p.side == WHITE { ("0-1", "over-mate") } else { ("1-0", "over-mate") }); }
+        if p.dead() { return Some(("1/2-1/2", "over-dead")); }
+        if p.halfmove >= 100 { return Some(("1/2-1/2", "over-fifty")); }
+        if self.positions.iter().filter(|x| x.key == p.key).count() >= 3 { return Some(("1/2-1/2", "over-repeat")); }
         None
     }
 }
@@ -98,6 +98,9 @@ struct Args {
     answer: String,
     step: usize,
     pgn: String,
+    /// Names in the player's language.
+    player: String,
+    rival: String,
     resigned: bool,
     failed: bool,
     theme: String,
@@ -178,9 +181,12 @@ impl Core {
                 store.save()?;
                 Ok(Value::Null)
             }
-            _ => Err(format!("Perintah tidak dikenal: {name}")),
+            _ => Err(format!("unknown command {name}")),
         }
     }
+
+    /// The chosen language, empty to follow the system.
+    pub fn language(&self) -> String { self.store.lock().unwrap().data.settings.language.clone() }
 
     pub fn games_folder(&self) -> PathBuf { self.documents.join("Shazhao") }
 
@@ -195,7 +201,7 @@ impl Core {
         let won = |g: &&Game| g.result == ["1-0", "0-1"][g.side];
         let rows: Vec<Value> = LEVELS.iter().enumerate().map(|(i, level)| {
             let games: Vec<&Game> = store.data.games.iter().filter(|g| g.level == i + 1).collect();
-            json!({ "name": level.name, "about": level.about, "rating": level.rating, "played": games.len(), "won": games.iter().copied().filter(|g| won(&g)).count() })
+            json!({ "rating": level.rating, "played": games.len(), "won": games.iter().copied().filter(|g| won(&g)).count() })
         }).collect();
         // Two wins in the last three games: time for the next one.
         let mut advice = 1;
@@ -221,7 +227,7 @@ impl Core {
         else { ("play", String::new(), 0) };
         json!({
             "next": kind, "fen": if fen.is_empty() { START.to_string() } else { fen }, "side": side, "game": unread.map(|g| &g.id),
-            "level": d.current.as_ref().map(|c| LEVELS[c.level.clamp(1, LEVELS.len()) - 1].name), "current": d.current,
+            "level": d.current.as_ref().map(|c| c.level), "current": d.current,
             "due": due.len(), "waiting": d.cards.len() - due.len(), "tomorrow": d.cards.iter().filter(|c| c.due == a.today + 1).count(),
             "solvedToday": solved, "playedToday": d.games.iter().filter(|g| g.day == a.today).count(), "games": d.games.len(), "name": d.settings.name,
         })
@@ -231,12 +237,12 @@ impl Core {
         let played = follow("", &a.moves)?;
         let (result, reason) = match played.over() {
             Some(end) => end,
-            None if a.resigned => ([ "0-1", "1-0" ][a.side.min(1)], "Kamu menyerah."),
-            None => return Err("Partai ini belum selesai.".into()),
+            None if a.resigned => ([ "0-1", "1-0" ][a.side.min(1)], "over-resign"),
+            None => return Err("error-unfinished".into()),
         };
         let mut store = self.store.lock().unwrap();
-        let player = if store.data.settings.name.is_empty() { "Kamu".to_string() } else { store.data.settings.name.clone() };
-        let rival = LEVELS[a.level.clamp(1, LEVELS.len()) - 1].name.to_string();
+        let player = if store.data.settings.name.is_empty() { a.player.clone() } else { store.data.settings.name.clone() };
+        let rival = a.rival.clone();
         let (white, black) = if a.side == WHITE { (player, rival) } else { (rival, player) };
         let id = store.new_id();
         let game = Game { id: id.clone(), date: a.date.clone(), day: a.today, white, black, side: a.side.min(1), level: a.level, start: String::new(), moves: a.moves.clone(), result: result.into(), review: None };
@@ -250,11 +256,11 @@ impl Core {
     }
 
     fn import(&self, a: &Args) -> Result<Value, String> {
-        if a.pgn.len() > 2_000_000 { return Err("Berkas ini terlalu besar. Tempel satu partai saja.".into()); }
+        if a.pgn.len() > 2_000_000 { return Err("error-big".into()); }
         let game = pgn::parse(&a.pgn)?;
         let mut store = self.store.lock().unwrap();
         let tag = |name: &str, other: &str| game.tag(name).filter(|x| !x.is_empty() && *x != "?").unwrap_or(other).to_string();
-        let (white, black) = (tag("White", "Putih"), tag("Black", "Hitam"));
+        let (white, black) = (tag("White", "White"), tag("Black", "Black"));
         // Without a choice, the player's own name decides.
         let side = if a.side <= 1 { a.side } else if !store.data.settings.name.is_empty() && black.eq_ignore_ascii_case(&store.data.settings.name) { 1 } else { 0 };
         let id = store.new_id();
@@ -264,7 +270,7 @@ impl Core {
     }
 
     fn review(&self, a: &Args, progress: &(dyn Fn(f64) + Sync)) -> Result<Value, String> {
-        let game = self.store.lock().unwrap().data.games.iter().find(|g| g.id == a.id).cloned().ok_or("Partai ini sudah tidak ada.")?;
+        let game = self.store.lock().unwrap().data.games.iter().find(|g| g.id == a.id).cloned().ok_or("error-no-game")?;
         let played = follow(&game.start, &game.moves)?;
         let result = match game.review.clone() {
             Some(done) => done,
@@ -294,19 +300,19 @@ impl Core {
     }
 
     fn answer_card(&self, a: &Args) -> Result<Value, String> {
-        let card = self.store.lock().unwrap().data.cards.iter().find(|c| c.id == a.id).cloned().ok_or("Latihan ini sudah tidak ada.")?;
+        let card = self.store.lock().unwrap().data.cards.iter().find(|c| c.id == a.id).cloned().ok_or("error-no-card")?;
         let p = Position::from_fen(&card.fen)?;
         // An empty answer means the player asked to see the solution.
         let (verdict, after) = if a.answer.is_empty() {
             let line = self.think(|engine| engine.search(&p, &[], Limits { nodes: REVIEW_NODES, ..Default::default() }, |_| {}));
-            let best = *line.pv.first().ok_or("Posisi ini sudah selesai.")?;
+            let best = *line.pv.first().ok_or("error-unfinished")?;
             (review::Verdict { correct: false, best: best.to_string(), best_san: pgn::san(&p, best), loss: 0.0, text: card.why.better.clone() }, board(&p))
         } else {
             let m = find(&p, &a.answer)?;
             (deep(|| review::judge(&p, m, REVIEW_NODES)), board(&p.play(m).unwrap()))
         };
         let mut store = self.store.lock().unwrap();
-        let Some(c) = store.data.cards.iter_mut().find(|c| c.id == a.id) else { return Err("Latihan ini sudah tidak ada.".into()) };
+        let Some(c) = store.data.cards.iter_mut().find(|c| c.id == a.id) else { return Err("error-no-card".into()) };
         // Only the first answer of the day decides when it returns.
         let learned = if a.failed { false } else if verdict.correct {
             c.due = a.today + INTERVALS[c.step.min(INTERVALS.len() - 1)];
@@ -348,8 +354,8 @@ impl Core {
 
     /// `step` is the index of the expected move in the solution (1, 3, 5, ...).
     fn answer_puzzle(&self, a: &Args) -> Result<Value, String> {
-        let puzzle = puzzles().iter().find(|p| p.id == a.id).ok_or("Soal ini tidak ditemukan.")?;
-        if a.step % 2 == 0 || a.step >= puzzle.moves.len() { return Err("Urutan soal tidak cocok.".into()); }
+        let puzzle = puzzles().iter().find(|p| p.id == a.id).ok_or("error-no-puzzle")?;
+        if a.step % 2 == 0 || a.step >= puzzle.moves.len() { return Err("error-no-puzzle".into()); }
         let played = follow(&puzzle.fen, &puzzle.moves[..a.step])?;
         let p = played.last();
         let best = &puzzle.moves[a.step];

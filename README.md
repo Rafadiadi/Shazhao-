@@ -1,13 +1,15 @@
 # Shāzhāo 杀招
 
-Aplikasi latihan catur gratis untuk Windows, berbahasa Indonesia. Tujuannya membuat pemain mengerti kesalahannya sendiri.
+[Read this in English](README.en.md)
+
+Aplikasi latihan catur gratis untuk Windows, dalam bahasa Indonesia dan Inggris. Tujuannya membuat pemain mengerti kesalahannya sendiri.
 
 - **Main** melawan sembilan lawan bertingkat. Petunjuk hanya muncul kalau diminta, bertahap dari pertanyaan sampai langkahnya.
 - **Ulasan** menunjukkan paling banyak tiga momen penting dalam satu partai. Kamu mencari langkah yang lebih baik dulu, baru melihat penjelasannya. Partai dari tempat lain bisa dibawa masuk sebagai PGN.
 - **Latihan** mengulang kesalahanmu setelah 1, 3, 7, 16, dan 35 hari, ditambah 6.809 soal dari Lichess.
 - **Perkembangan** menunjukkan jenis kesalahan yang paling sering dan apakah sudah membaik.
 
-Tanpa akun, tanpa iklan, dan tanpa internet kecuali untuk memeriksa pembaruan. Data tersimpan di komputermu.
+Tanpa akun, tanpa iklan, dan tanpa internet kecuali untuk memeriksa pembaruan. Data tersimpan di komputermu. Rinciannya ada di [halaman privasi](docs/privasi.md).
 
 Jangan memakai aplikasi ini selagi bermain melawan orang di situs catur atau turnamen.
 
@@ -37,6 +39,10 @@ npm run build
 Installer yang ditandatangani memerlukan `TAURI_SIGNING_PRIVATE_KEY` dan `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Kuncinya tidak ada di repositori ini.
 
 Untuk mengerjakan halaman di browser: `cargo run --release -p shazhao-core --bin dev -- <folder data>`, lalu buka http://127.0.0.1:5178.
+
+## Menambah bahasa
+
+Semua kalimat ada di `ui/lang`, satu berkas per bahasa. Salin `en.js`, terjemahkan, lalu daftarkan di `ui/js/text.js`. Kalimat dialog pembaruan ada di `words` dalam `app/src/main.rs`. `node tools/check-lang.mjs` memeriksa kalimat yang kurang.
 
 ## Lisensi
 

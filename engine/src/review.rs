@@ -1,6 +1,6 @@
 //! Reviews a finished game: accuracy, the moments that mattered, and one good move.
 
-use crate::{coach::{self, Explanation}, movegen::legal, pgn::san, position::*, search::*};
+use crate::{coach::{self, Explanation, Say}, movegen::legal, pgn::san, position::*, search::*};
 use serde::{Deserialize, Serialize};
 use std::{sync::{atomic::{AtomicUsize, Ordering}, Mutex}, thread};
 
@@ -21,7 +21,7 @@ pub struct Moment {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Good { pub ply: usize, pub fen: String, pub played: String, pub san: String, pub text: String }
+pub struct Good { pub ply: usize, pub fen: String, pub played: String, pub san: String, pub text: Say }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Review {
@@ -115,14 +115,14 @@ pub fn review(start: &Position, moves: &[Move], player: Option<usize>, nodes: u6
         if two[0].pv.first() == Some(&moves[i]) { win(two[0].score) - win(two[1].score) } else { 0.0 }
     });
     let good = candidates.iter().zip(&gaps).filter(|x| *x.1 >= 12.0).max_by(|a, b| a.1.total_cmp(b.1)).map(|(&i, _)| Good {
-        ply: i, fen: positions[i].fen(), played: moves[i].to_string(), san: san(&positions[i], moves[i]), text: coach::capital(&coach::purpose(&positions[i], &lines[i]).1),
+        ply: i, fen: positions[i].fen(), played: moves[i].to_string(), san: san(&positions[i], moves[i]), text: coach::purpose(&positions[i], &lines[i]).1,
     });
     progress(1.0);
     Review { accuracy: accuracy(&chances), chances, losses, moments, good }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Verdict { pub correct: bool, pub best: String, pub best_san: String, pub loss: f64, pub text: String }
+pub struct Verdict { pub correct: bool, pub best: String, pub best_san: String, pub loss: f64, pub text: Say }
 
 /// Judges an answer to an exercise: any move about as good as the best counts.
 pub fn judge(p: &Position, answer: Move, nodes: u64) -> Verdict {
@@ -134,7 +134,7 @@ pub fn judge(p: &Position, answer: Move, nodes: u64) -> Verdict {
     let loss = if best.pv.first() == Some(&answer) { 0.0 } else { (win(best.score) - win(-reply.score)).max(0.0) };
     let correct = loss < 4.0 && (!mated || mate_in(-reply.score).is_some_and(|n| n > 0) || legal(&next).is_empty() && next.in_check());
     let text = if correct { coach::purpose(p, &Line { score: -reply.score, pv: std::iter::once(answer).chain(reply.pv).collect(), ..best.clone() }).1 } else { coach::explain(p, answer, &best, &reply).text };
-    Verdict { correct, best: best.pv[0].to_string(), best_san: san(p, best.pv[0]), loss, text: coach::capital(&text) }
+    Verdict { correct, best: best.pv[0].to_string(), best_san: san(p, best.pv[0]), loss, text }
 }
 
 #[cfg(test)]

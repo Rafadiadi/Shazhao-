@@ -90,11 +90,11 @@ pub fn parse(text: &str) -> Result<Game, String> {
         // "12.e4" and "12...e5" come glued together in many files.
         let word = match word.rfind('.') { Some(i) if word[..i].chars().all(|c| c.is_ascii_digit() || c == '.') => &word[i + 1..], _ => word };
         if word.is_empty() || word.chars().all(|c| c.is_ascii_digit()) && word != "00" { continue; }
-        let m = parse_san(&p, word).ok_or_else(|| format!("Langkah ke-{} ({word}) tidak bisa dibaca.", game.moves.len() / 2 + 1))?;
+        let m = parse_san(&p, word).ok_or_else(|| format!("error-move|{}|{word}", game.moves.len() / 2 + 1))?;
         game.moves.push(m);
         p = p.play(m).unwrap();
     }
-    if game.moves.is_empty() { return Err("Tidak ada langkah catur di teks ini.".into()); }
+    if game.moves.is_empty() { return Err("error-no-moves".into()); }
     Ok(game)
 }
 

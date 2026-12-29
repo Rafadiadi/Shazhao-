@@ -1,4 +1,5 @@
 // Small helpers shared by all screens.
+import { t, failure } from './text.js';
 const tauri = window.__TAURI__;
 
 export function h(tag, props = {}, ...children) {
@@ -42,20 +43,20 @@ export function notice(text) {
 
 /** Runs an action and shows its error, if any. */
 export async function attempt(work) {
-  try { return await work(); } catch (error) { console.error(error); notice(typeof error === 'string' ? error : 'Ada yang gagal. Coba sekali lagi.'); }
+  try { return await work(); } catch (error) { console.error(error); notice(failure(error)); }
 }
 
 export function confirmBox(title, text, yes) {
   return new Promise(resolve => {
     const box = h('dialog', { onclose: () => { resolve(box.returnValue === 'yes'); box.remove(); } },
       h('form', { method: 'dialog' }, h('h2', {}, title), h('p', {}, text),
-        h('div', { class: 'row' }, h('button', { class: 'button', value: 'no' }, 'Batal'), h('button', { class: 'button main', value: 'yes' }, yes))));
+        h('div', { class: 'row' }, h('button', { class: 'button', value: 'no' }, t('cancel')), h('button', { class: 'button main', value: 'yes' }, yes))));
     document.body.append(box);
     box.showModal();
   });
 }
 
-export const settings = { name: '', sound: true, coordinates: true, showMoves: true, saveGames: true };
+export const settings = { name: '', language: '', sound: true, coordinates: true, showMoves: true, saveGames: true };
 
 let audio;
 /** A short wooden tap; captures sound a little heavier. */
@@ -72,11 +73,5 @@ export function tap(heavy = false) {
   } catch { /* no sound device */ }
 }
 
-export const themes = {
-  'skakmat-terlewat': 'Skakmat terlewat', 'kena-skakmat': 'Kena skakmat', 'bidak-gratis': 'Bidak tidak dijaga', garpu: 'Garpu', taktik: 'Taktik beberapa langkah',
-  'untung-terlewat': 'Bidak lawan yang bisa diambil', posisi: 'Posisi dan akhir partai',
-};
-export const puzzleThemes = {
-  mateIn1: 'Skakmat 1 langkah', mateIn2: 'Skakmat 2 langkah', mateIn3: 'Skakmat 3 langkah', hangingPiece: 'Bidak tidak dijaga', fork: 'Garpu', pin: 'Ikatan (pin)', skewer: 'Tusukan (skewer)', discoveredAttack: 'Serangan terbuka',
-  deflection: 'Mengalihkan penjaga', trappedPiece: 'Bidak terjebak', backRankMate: 'Skakmat baris belakang', promotion: 'Promosi pion', defensiveMove: 'Bertahan', attraction: 'Memancing bidak', endgame: 'Akhir partai',
-};
+/** Kinds of puzzles; their names are in ui/lang. */
+export const puzzleThemes = ['mateIn1', 'mateIn2', 'mateIn3', 'hangingPiece', 'fork', 'pin', 'skewer', 'discoveredAttack', 'deflection', 'trappedPiece', 'backRankMate', 'promotion', 'defensiveMove', 'attraction', 'endgame'];

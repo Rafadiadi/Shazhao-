@@ -1,5 +1,5 @@
 //! Serves the page in a normal browser while working on it:
-//!   cargo run --release -p shazhao-core --bin dev -- <data folder>   (http://127.0.0.1:5178)
+//!   cargo run --release -p shazhao-core --bin dev -- <data folder> [port]   (http://127.0.0.1:5178)
 use shazhao_core::Core;
 use std::{io::{BufRead, BufReader, Read, Write}, net::TcpListener, path::PathBuf, sync::Arc};
 
@@ -7,7 +7,7 @@ fn main() {
     let data = PathBuf::from(std::env::args().nth(1).expect("data folder"));
     let core = Arc::new(Core::new(data.clone(), data));
     let ui = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ui").canonicalize().unwrap();
-    for stream in TcpListener::bind("127.0.0.1:5178").unwrap().incoming().flatten() {
+    for stream in TcpListener::bind(format!("127.0.0.1:{}", std::env::args().nth(2).unwrap_or("5178".into()))).unwrap().incoming().flatten() {
         let (core, ui) = (core.clone(), ui.clone());
         std::thread::spawn(move || {
             let mut reader = BufReader::new(stream.try_clone().unwrap());

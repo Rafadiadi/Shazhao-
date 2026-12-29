@@ -3,3 +3,5 @@ node_modules/
 app/gen/
 *.key
 /data/
+# Games the installed app saves in Documents/Shazhao
+/*.pgn

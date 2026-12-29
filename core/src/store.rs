@@ -7,8 +7,8 @@ use std::path::PathBuf;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct Settings { pub name: String, pub sound: bool, pub coordinates: bool, pub show_moves: bool, pub save_games: bool }
-impl Default for Settings { fn default() -> Settings { Settings { name: String::new(), sound: true, coordinates: true, show_moves: true, save_games: true } } }
+pub struct Settings { pub name: String, pub language: String, pub sound: bool, pub coordinates: bool, pub show_moves: bool, pub save_games: bool }
+impl Default for Settings { fn default() -> Settings { Settings { name: String::new(), language: String::new(), sound: true, coordinates: true, show_moves: true, save_games: true } } }
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Current { pub level: usize, pub side: usize, pub moves: Vec<String> }
@@ -42,7 +42,12 @@ impl Store {
         let file = folder.join("data.json");
         let data = match std::fs::read(&file) {
             Err(_) => Data::default(),
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+            Ok(bytes) => serde_json::from_slice::<Data>(&bytes).map(|mut data| {
+                // Version 0.1 spoke only Indonesian: whoever used it keeps that.
+                let known = serde_json::from_slice::<serde_json::Value>(&bytes).is_ok_and(|v| v["settings"]["language"].is_string());
+                if !known { data.settings.language = "id".into(); }
+                data
+            }).unwrap_or_else(|_| {
                 // Never overwrite something unreadable: keep it beside the new file.
                 let _ = std::fs::rename(&file, folder.join("data-rusak.json"));
                 Data::default()
@@ -63,6 +68,6 @@ impl Store {
             drop(out);
             std::fs::rename(&fresh, &self.file)
         };
-        work().map_err(|e| format!("Data tidak bisa disimpan: {e}"))
+        work().map_err(|e| format!("error-save|{e}"))
     }
 }

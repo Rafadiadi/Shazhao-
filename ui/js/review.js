@@ -1,3 +1,4 @@
+import { t, said } from './text.js';
 import { h, call, attempt, confirmBox } from './base.js';
 import { Board, moveList } from './board.js';
 import { go } from './app.js';
@@ -7,16 +8,16 @@ export async function games(options) {
   if (options.import) return importer();
   const list = await call('games');
   return { node: h('div', {},
-    h('h1', {}, 'Ulasan partai'),
-    h('p', { style: 'margin-top:.6rem;max-width:60ch' }, list.length ? 'Pilih partai untuk melihat momen yang paling menentukan.' : 'Belum ada partai. Mainkan satu di sini, atau bawa partai dari Chess.com, Lichess, atau Crescendo.'),
-    h('div', { class: 'row', style: 'margin-top:1rem' }, h('button', { class: 'button main', onclick: () => go('ulasan', { import: true }) }, 'Ambil partai dari tempat lain')),
+    h('h1', {}, t('games-title')),
+    h('p', { style: 'margin-top:.6rem;max-width:60ch' }, list.length ? t('games-pick') : t('games-none')),
+    h('div', { class: 'row', style: 'margin-top:1rem' }, h('button', { class: 'button main', onclick: () => go('ulasan', { import: true }) }, t('games-import'))),
     list.length > 0 && h('ul', { class: 'list' }, list.map(g => {
       const won = g.result === ['1-0', '0-1'][g.side], drawn = g.result === '1/2-1/2';
       return h('li', {},
-        h('div', {}, h('button', { class: 'open', onclick: () => go('ulasan', { id: g.id }) }, `${g.white} – ${g.black}`), h('div', { class: 'soft' }, `${g.date}, ${Math.ceil(g.moves / 2)} langkah`)),
-        h('span', {}, g.result === '*' ? 'Tanpa hasil' : won ? 'Menang' : drawn ? 'Remis' : 'Kalah'),
-        h('span', { class: 'soft' }, g.reviewed ? g.accuracy ? `Akurasi ${Math.round(g.accuracy)}%` : 'Sudah diulas' : 'Belum diulas'),
-        h('button', { class: 'link', 'aria-label': `Hapus partai ${g.white} lawan ${g.black}`, onclick: async () => { if (await confirmBox('Hapus partai ini?', 'Ulasan dan latihan yang berasal dari partai ini ikut terhapus.', 'Hapus')) { await attempt(() => call('delete_game', { id: g.id })); go('ulasan'); } } }, 'Hapus'));
+        h('div', {}, h('button', { class: 'open', onclick: () => go('ulasan', { id: g.id }) }, `${g.white} – ${g.black}`), h('div', { class: 'soft' }, t('games-length', g.date, Math.ceil(g.moves / 2)))),
+        h('span', {}, g.result === '*' ? t('result-none') : won ? t('result-won') : drawn ? t('draw') : t('result-lost')),
+        h('span', { class: 'soft' }, g.reviewed ? g.accuracy ? t('games-accuracy', Math.round(g.accuracy)) : t('games-reviewed') : t('games-unread')),
+        h('button', { class: 'link', 'aria-label': t('games-delete-label', g.white, g.black), onclick: async () => { if (await confirmBox(t('games-delete'), t('games-delete-text'), t('delete'))) { await attempt(() => call('delete_game', { id: g.id })); go('ulasan'); } } }, t('delete')));
     }))) };
 }
 
@@ -26,17 +27,17 @@ function importer() {
     e.preventDefault();
     attempt(async () => { const { id } = await call('import', { pgn: text.value, side: +new FormData(form).get('side') }); go('ulasan', { id }); });
   } },
-    h('label', { class: 'field' }, 'Teks partai (PGN)', text),
-    h('label', { class: 'field' }, 'Atau pilih berkas .pgn', h('input', { type: 'file', accept: '.pgn,.txt', onchange: async e => { const file = e.target.files[0]; if (file) text.value = await file.text(); } })),
-    h('fieldset', {}, h('legend', {}, 'Kamu bermain sebagai'), h('div', { class: 'row' }, h('label', {}, h('input', { type: 'radio', name: 'side', value: '0', checked: true }), 'Putih'), h('label', {}, h('input', { type: 'radio', name: 'side', value: '1' }), 'Hitam'))),
-    h('div', { class: 'row' }, h('button', { class: 'button main' }, 'Ulas partai'), h('button', { class: 'button', type: 'button', onclick: () => go('ulasan') }, 'Batal')));
-  return { node: h('div', {}, h('h1', {}, 'Ambil partai'), h('p', { style: 'margin-top:.6rem;max-width:60ch' }, 'Di Chess.com dan Lichess, buka partaimu, pilih Bagikan atau Share, lalu salin PGN-nya.'), form) };
+    h('label', { class: 'field' }, t('import-text'), text),
+    h('label', { class: 'field' }, t('import-file'), h('input', { type: 'file', accept: '.pgn,.txt', onchange: async e => { const file = e.target.files[0]; if (file) text.value = await file.text(); } })),
+    h('fieldset', {}, h('legend', {}, t('play-as')), h('div', { class: 'row' }, h('label', {}, h('input', { type: 'radio', name: 'side', value: '0', checked: true }), t('white')), h('label', {}, h('input', { type: 'radio', name: 'side', value: '1' }), t('black')))),
+    h('div', { class: 'row' }, h('button', { class: 'button main' }, t('import-go')), h('button', { class: 'button', type: 'button', onclick: () => go('ulasan') }, t('cancel'))));
+  return { node: h('div', {}, h('h1', {}, t('import-title')), h('p', { style: 'margin-top:.6rem;max-width:60ch' }, t('import-how')), form) };
 }
 
 async function review(id) {
   let alive = true, d;
-  const bar = h('progress', { max: 1, value: 0, 'aria-label': 'Kemajuan ulasan' });
-  const page = h('div', {}, h('h1', {}, 'Membaca partaimu'), h('p', { style: 'margin:.6rem 0 1rem' }, 'Setiap posisi diperiksa. Biasanya selesai dalam beberapa detik.'), h('div', { style: 'max-width:28rem' }, bar));
+  const bar = h('progress', { max: 1, value: 0, 'aria-label': t('review-bar') });
+  const page = h('div', {}, h('h1', {}, t('review-title')), h('p', { style: 'margin:.6rem 0 1rem' }, t('review-text')), h('div', { style: 'max-width:28rem' }, bar));
   attempt(async () => {
     try { d = await call('review', { id }, x => { bar.value = x; }); } catch (error) { if (alive) go('ulasan'); throw error; }
     if (alive) open();
@@ -45,11 +46,11 @@ async function review(id) {
   function open() {
     const { game, sans, fens, review: r } = d, side = game.side, board = new Board({ side });
     const panel = h('div', { class: 'side' }), slips = r.moments.map(m => m.ply), done = new Set();
-    const good = r.good, stops = [...r.moments.map((m, i) => ({ label: r.moments.length > 1 ? `Momen ${i + 1}` : 'Momen penting', m })), ...(good ? [{ label: 'Langkah bagusmu', good }] : []), { label: 'Seluruh partai' }];
+    const good = r.good, stops = [...r.moments.map((m, i) => ({ label: r.moments.length > 1 ? t('review-moment', i + 1) : t('review-only'), m })), ...(good ? [{ label: t('review-good'), good }] : []), { label: t('review-whole') }];
     let at = 0;
     const tabs = () => h('div', { class: 'steps' }, stops.map((s, i) => h('button', { type: 'button', 'aria-current': i === at ? 'step' : undefined, onclick: () => { at = i; show(); } }, s.label)));
-    const next = () => at < stops.length - 1 && h('button', { class: 'button main', onclick: () => { at++; show(); } }, 'Lanjut');
-    const where = ply => `Langkah ${Math.floor(ply / 2) + 1}`;
+    const next = () => at < stops.length - 1 && h('button', { class: 'button main', onclick: () => { at++; show(); } }, t('next'));
+    const number = ply => Math.floor(ply / 2) + 1;
 
     function show() {
       const stop = stops[at];
@@ -57,7 +58,7 @@ async function review(id) {
       if (stop.good) {
         attempt(async () => {
           board.show(fens[good.ply + 1], { last: good.played, quiet: true }); board.seal();
-          fill(h('h2', {}, `${where(good.ply)}: ${good.san}`), h('p', {}, good.text), h('p', { class: 'soft' }, 'Ini langkah terbaik, dan langkah lain jauh lebih lemah. Kamu menemukannya sendiri.'), h('div', { class: 'row' }, next()));
+          fill(h('h2', {}, t('review-move', number(good.ply), good.san)), h('p', {}, said(good.text)), h('p', { class: 'soft' }, t('review-good-text')), h('div', { class: 'row' }, next()));
         });
       } else if (stop.m) moment(stop.m); else whole(fens.length - 1);
     }
@@ -72,23 +73,23 @@ async function review(id) {
       const reveal = () => {
         done.add(m); board.onmove = null;
         board.show(m.fen, { marks: [m.best.slice(0, 2), m.best.slice(2, 4)], quiet: true });
-        fill(h('h2', {}, m.why.title), h('p', {}, `Kamu memainkan ${m.played_san}. ${m.why.text}`), h('div', { class: 'answer' }, h('h3', {}, `Lebih baik: ${m.best_san}`), h('p', {}, m.why.better)), h('p', { class: 'soft' }, 'Posisi ini akan muncul lagi di Latihan mulai besok.'), h('div', { class: 'row' }, next()));
+        fill(h('h2', {}, said(m.why.title)), h('p', {}, t('review-you-played', m.played_san, said(m.why.text))), h('div', { class: 'answer' }, h('h3', {}, t('review-better', m.best_san)), h('p', {}, said(m.why.better))), h('p', { class: 'soft' }, t('review-returns')), h('div', { class: 'row' }, next()));
       };
-      const ask = text => fill(h('h2', {}, `${where(m.ply)}: kamu memainkan ${m.played_san}`), h('p', {}, text), h('div', { class: 'row' }, h('button', { class: 'button', onclick: reveal }, 'Tunjukkan jawabannya')));
+      const ask = text => fill(h('h2', {}, t('review-played-at', number(m.ply), m.played_san)), h('p', {}, text), h('div', { class: 'row' }, h('button', { class: 'button', onclick: reveal }, t('show-answer'))));
       const answer = move => attempt(async () => {
-        ask('Sebentar, langkahmu sedang diperiksa…');
-        if (move === m.played) { start(); return ask('Itu langkah yang kamu mainkan di partai. Cari yang lain.'); }
+        ask(t('checking'));
+        if (move === m.played) { start(); return ask(t('review-same')); }
         const { verdict, after } = await call('try', { start: m.fen, answer: move });
         if (!alive || stops[at].m !== m) return;
-        if (!verdict.correct) { start(); return ask(`Belum. ${verdict.text} Coba lagi.`); }
+        if (!verdict.correct) { start(); return ask(t('not-yet', said(verdict.text))); }
         done.add(m);
         board.onmove = null; board.show(after.fen, { last: move }); board.seal();
-        fill(h('h2', {}, 'Ketemu'), h('p', {}, verdict.text), h('p', {}, `Di partai kamu memainkan ${m.played_san}. ${m.why.text}`), h('div', { class: 'row' }, next()));
+        fill(h('h2', {}, t('found')), h('p', {}, said(verdict.text)), h('p', {}, t('review-in-game', m.played_san, said(m.why.text))), h('div', { class: 'row' }, next()));
       });
       if (stops[at].m !== m) return;
       if (done.has(m)) return reveal();
       start();
-      ask('Ada langkah yang jauh lebih baik di sini. Cari dan mainkan di papan.');
+      ask(t('review-find'));
     }
 
     const moveOf = ply => game.moves[ply];
@@ -99,10 +100,10 @@ async function review(id) {
       board.show(fens[ply], { last: ply ? moveOf(ply - 1) : null, quiet: true });
       const [mine, theirs] = [r.accuracy[side], r.accuracy[1 - side]];
       fill(
-        h('p', {}, mine ? `Akurasimu ${Math.round(mine)}%, lawan ${Math.round(theirs)}%.` : 'Partai ini terlalu pendek untuk dihitung akurasinya.', !r.moments.length && ' Tidak ada kesalahan besar di pihakmu.'),
+        h('p', {}, mine ? t('review-accuracy', Math.round(mine), Math.round(theirs)) : t('review-short'), !r.moments.length && t('review-clean')),
         graph(r.chances, side, ply, jump), moveList(sans, ply, jump, slips),
-        h('div', { class: 'row' }, h('button', { class: 'button', disabled: ply === 0, onclick: () => jump(ply - 1) }, 'Mundur'), h('button', { class: 'button', disabled: ply === fens.length - 1, onclick: () => jump(ply + 1) }, 'Maju')),
-        h('p', { class: 'soft' }, 'Garis menunjukkan peluang menangmu. Langkah bergaris bawah adalah momen penting.'));
+        h('div', { class: 'row' }, h('button', { class: 'button', disabled: ply === 0, onclick: () => jump(ply - 1) }, t('back')), h('button', { class: 'button', disabled: ply === fens.length - 1, onclick: () => jump(ply + 1) }, t('forward'))),
+        h('p', { class: 'soft' }, t('review-legend')));
     }
 
     page.replaceChildren(h('div', { class: 'table' }, h('div', {}, board.node), panel));
@@ -116,6 +117,6 @@ function graph(chances, side, ply, jump) {
   const w = 400, tall = 110, x = i => i / Math.max(1, chances.length - 1) * w, y = v => tall - (side ? 100 - v : v) / 100 * (tall - 8) - 4;
   const line = chances.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
   const box = h('div', { onclick: e => { const r = box.getBoundingClientRect(); jump(Math.round((e.clientX - r.left) / r.width * (chances.length - 1))); } });
-  box.innerHTML = `<svg class="graph" viewBox="0 0 ${w} ${tall}" role="img" aria-label="Peluang menangmu sepanjang partai"><path d="${line}L${w} ${tall}L0 ${tall}Z" fill="#9db8aa"/><path d="M0 ${tall / 2}H${w}" stroke="#46564f" stroke-dasharray="3 4"/><path d="${line}" fill="none" stroke="#1f4a3f" stroke-width="2"/><path d="M${x(ply)} 0V${tall}" stroke="#17211e" stroke-width="1.5"/></svg>`;
+  box.innerHTML = `<svg class="graph" viewBox="0 0 ${w} ${tall}" role="img" aria-label="${t('review-graph')}"><path d="${line}L${w} ${tall}L0 ${tall}Z" fill="#9db8aa"/><path d="M0 ${tall / 2}H${w}" stroke="#46564f" stroke-dasharray="3 4"/><path d="${line}" fill="none" stroke="#1f4a3f" stroke-width="2"/><path d="M${x(ply)} 0V${tall}" stroke="#17211e" stroke-width="1.5"/></svg>`;
   return box;
 }

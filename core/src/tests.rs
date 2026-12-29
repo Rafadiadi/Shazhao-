@@ -75,3 +75,24 @@ fn unreadable_data_is_set_aside() {
     assert_eq!(std::fs::read_to_string(folder.join("data-rusak.json")).unwrap(), "{oops");
     assert_eq!(ask(&Core::new(folder, PathBuf::new()), "settings", json!({}))["name"], "Ana");
 }
+
+#[test]
+fn reviews_from_version_0_1_still_open() {
+    let old = r#"{"theme":"garpu","title":"Kena garpu","text":"Kuda ke c2.","better":"Raja ke e2.","squares":["c2"]}"#;
+    let why: coach::Explanation = serde_json::from_str(old).unwrap();
+    assert_eq!(why.title, coach::Say::Plain("Kena garpu".into()));
+    assert_eq!(serde_json::to_string(&why).unwrap(), old);
+}
+
+#[test]
+fn players_from_version_0_1_keep_indonesian() {
+    let folder = std::env::temp_dir().join(format!("shazhao-test-language-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("data.json"), r#"{"settings":{"name":"Ana"}}"#).unwrap();
+    let core = Core::new(folder.clone(), PathBuf::new());
+    assert_eq!(core.language(), "id");
+    // Following the system is a choice of its own and stays.
+    ask(&core, "settings", json!({ "settings": { "name": "Ana", "language": "" } }));
+    assert_eq!(Core::new(folder, PathBuf::new()).language(), "");
+    assert_eq!(fresh("language").language(), "");
+}
