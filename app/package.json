@@ -1,0 +1,7 @@
+{
+  "name": "shazhao",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "scripts": { "build": "tauri build" },
+  "devDependencies": { "@tauri-apps/cli": "^2.13.1" }
+}

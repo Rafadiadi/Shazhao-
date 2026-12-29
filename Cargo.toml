@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["engine", "core", "app"]
+default-members = ["engine", "core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/Rafadiadi/Shazhao-"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.test]
+opt-level = 3
+
+[profile.dev.package.shazhao-engine]
+opt-level = 2

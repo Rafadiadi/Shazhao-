@@ -1,0 +1,60 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Shazhao",
+  "version": "0.1.0",
+  "identifier": "com.rafadiadi.shazhao",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost",
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ],
+      "capabilities": []
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.ico"
+    ],
+    "publisher": "Cendo Crescendo",
+    "shortDescription": "Latihan catur gratis",
+    "copyright": "GPL-3.0-or-later",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Indonesian"
+        ]
+      }
+    },
+    "resources": {
+      "WebView2Loader.dll": "WebView2Loader.dll"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAxNTJDMjVGNDE0OURERTYKUldUbTNVbEJYOEpTQWNHdTVremIrYnI4c0dxaVQrbTJteTJJdlIyZy9SS0dBdUlIMkdlTXM0em0K",
+      "endpoints": [
+        "https://github.com/Rafadiadi/Shazhao-/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

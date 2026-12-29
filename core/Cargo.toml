@@ -1,0 +1,16 @@
+[package]
+name = "shazhao-core"
+description = "What the Shazhao app remembers and decides: games, reviews, exercises and progress"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+shazhao-engine = { path = "../engine" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[[bin]]
+name = "dev"
+path = "src/bin/dev.rs"

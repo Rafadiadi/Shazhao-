@@ -1,0 +1,29 @@
+[package]
+name = "shazhao-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shāzhāo chess engine, rules and coach"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[[bin]]
+name = "shazhao-uci"
+path = "src/bin/uci.rs"
+
+[[bin]]
+name = "tune"
+path = "src/bin/tune.rs"
+
+[[bin]]
+name = "match"
+path = "src/bin/match.rs"
+
+[[bin]]
+name = "selfplay"
+path = "src/bin/selfplay.rs"
+
+[[bin]]
+name = "train"
+path = "src/bin/train.rs"
