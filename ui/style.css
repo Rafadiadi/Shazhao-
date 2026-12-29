@@ -81,14 +81,14 @@ main { overflow: auto; padding: 2.2rem 2.6rem; outline: none; }
 .home dt { font-weight: 800; text-align: right; font-size: 1.15rem; line-height: 1.35; font-variant-numeric: lining-nums tabular-nums; } .home dd { margin: 0; }
 .home .board { box-shadow: 0 0 0 6px var(--pine-dark); }
 
-.levels { border-top: 1.5px solid var(--line); margin: 1.2rem 0; max-width: 46rem; }
-.levels label { display: grid; grid-template-columns: 1.4rem 10rem 1fr auto; gap: .9rem; align-items: baseline; padding: .55rem .6rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+.levels { border-top: 1.5px solid var(--line); margin: 1.2rem 0; max-width: 56rem; }
+.levels label { display: grid; grid-template-columns: 1.4rem 8.5rem 1fr 8rem 6.5rem; gap: .9rem; align-items: baseline; padding: .55rem .6rem; border-bottom: 1px solid var(--line); cursor: pointer; }
 .levels label:hover { background: var(--raised); }
 .levels label:has(:checked) { background: var(--pine); color: #fff; }
 .levels label:has(:checked) .soft { color: #d3e2da; }
 .levels label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .levels b { font-size: 1.1rem; }
-.levels .num { font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.levels .num { text-align: right; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 input[type=radio], input[type=checkbox] { accent-color: var(--pine); width: 1.05rem; height: 1.05rem; margin: 0; align-self: center; }
 .levels input { accent-color: #fff; }
 
@@ -150,7 +150,7 @@ dialog h2 + p { margin-top: .5rem; }
   nav { flex-direction: row; padding: 0; overflow-x: auto; }
   nav .brand { padding: .7rem 1rem; } nav .last { margin: 0; } nav button { padding: .8rem .9rem; white-space: nowrap; }
   .table, .home { grid-template-columns: 1fr; min-height: 0; }
-  .levels label { grid-template-columns: 1.4rem 1fr auto; } .levels label .about { grid-column: 2 / -1; grid-row: 2; }
+  .levels label { grid-template-columns: 1.4rem 1fr auto; } .levels label .record { grid-column: 2 / -1; grid-row: 3; text-align: left; } .levels label .record:empty { display: none; } .levels label .about { grid-column: 2 / -1; grid-row: 2; }
   .list li { grid-template-columns: 1fr auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

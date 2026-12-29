@@ -21,7 +21,8 @@ async function setup() {
       h('input', { type: 'radio', name: 'level', value: String(i + 1), checked: i + 1 === last }),
       h('b', {}, t(`level-${i + 1}`)),
       h('span', { class: 'about soft' }, t(`level-${i + 1}-about`), i + 1 === advice && advice > 1 && t('pick-ready')),
-      h('span', { class: 'num soft' }, level.played ? t('pick-won', level.won, level.played) : level.rating ? t('pick-rating', level.rating) : t('pick-below'))))),
+      h('span', { class: 'num soft record' }, level.played > 0 && t('pick-won', level.won, level.played)),
+      h('span', { class: 'num soft' }, level.rating ? t('pick-rating', level.rating) : t('pick-below'))))),
     h('fieldset', {}, h('legend', {}, t('play-as')), h('div', { class: 'row' }, [['0', t('white')], ['1', t('black')], ['acak', t('random')]].map(([value, label], i) => h('label', {}, h('input', { type: 'radio', name: 'side', value, checked: i === 0 }), label)))),
     h('p', { style: 'margin-top:1.2rem' }, h('button', { class: 'button main big' }, t('pick-start'))),
     h('p', { class: 'soft', style: 'margin-top:1.4rem;max-width:60ch' }, t('pick-note')));
