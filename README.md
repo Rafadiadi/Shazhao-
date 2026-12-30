@@ -23,7 +23,7 @@ Jangan memakai aplikasi ini selagi bermain melawan orang di situs catur atau tur
 | `ui` | Halaman: HTML, CSS, dan JavaScript tanpa kerangka kerja. |
 | `tools` | Skrip data latihan dan percobaan tampilan. |
 
-Engine ditulis sendiri. Bobot penilaiannya dipelajari dari hasil partai manusia, bukan dari penilaian engine lain. Cara mengukur kekuatannya ada di [docs/kekuatan.md](docs/kekuatan.md).
+Engine ditulis sendiri. Penilaiannya memakai jaringan saraf kecil yang dilatih dari 74 juta posisi hasil engine ini bermain melawan dirinya sendiri, bukan dari penilaian engine lain. Cara mengukur kekuatannya ada di [docs/kekuatan.md](docs/kekuatan.md).
 
 ## Membangun
 

@@ -19,12 +19,12 @@ pub static LEVELS: [Level; 9] = [
     Level { rating: 0, depth: 1, spread: 170.0, blind: 0.30 },
     Level { rating: 0, depth: 1, spread: 135.0, blind: 0.22 },
     Level { rating: 0, depth: 1, spread: 100.0, blind: 0.15 },
-    Level { rating: 950, depth: 2, spread: 90.0, blind: 0.13 },
-    Level { rating: 1100, depth: 3, spread: 70.0, blind: 0.08 },
+    Level { rating: 1000, depth: 2, spread: 90.0, blind: 0.13 },
+    Level { rating: 1200, depth: 3, spread: 70.0, blind: 0.08 },
     Level { rating: 1450, depth: 4, spread: 52.0, blind: 0.04 },
-    Level { rating: 1850, depth: 6, spread: 30.0, blind: 0.0 },
-    Level { rating: 2300, depth: 8, spread: 14.0, blind: 0.0 },
-    Level { rating: 2600, depth: 0, spread: 0.0, blind: 0.0 },
+    Level { rating: 1950, depth: 6, spread: 30.0, blind: 0.0 },
+    Level { rating: 2350, depth: 8, spread: 14.0, blind: 0.0 },
+    Level { rating: 2800, depth: 0, spread: 0.0, blind: 0.0 },
 ];
 
 pub struct Random(pub u64);

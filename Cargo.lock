@@ -2982,7 +2982,7 @@ dependencies = [
 
 [[package]]
 name = "shazhao"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2998,7 +2998,7 @@ dependencies = [
 
 [[package]]
 name = "shazhao-core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -3007,7 +3007,7 @@ dependencies = [
 
 [[package]]
 name = "shazhao-engine"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
 ]

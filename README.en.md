@@ -23,7 +23,7 @@ Do not use this app while playing against people on chess sites or in tournament
 | `ui` | The pages: HTML, CSS, and JavaScript without a framework. |
 | `tools` | Scripts for training data and for trying the pages. |
 
-The engine was written for this app. Its evaluation was learned from the results of human games, not from another engine's scores. How its strength is measured is described in [docs/kekuatan.md](docs/kekuatan.md) (Indonesian).
+The engine was written for this app. Its evaluation is a small neural network trained on 74 million positions from the engine's games against itself, not on another engine's scores. How its strength is measured is described in [docs/kekuatan.md](docs/kekuatan.md) (Indonesian).
 
 ## Building
 

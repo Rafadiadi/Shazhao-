@@ -1,9 +1,12 @@
 //! Trains the neural evaluation on positions from `selfplay`:
 //!   train engine/net.bin <epochs> <threads> data1.bin [data2.bin ...]
 use shazhao_engine::{net::*, play::Random};
-use std::{thread, time::Instant};
+use std::{fs::File, io::{Read, Seek, SeekFrom}, thread, time::Instant};
 
 const BATCH: usize = 16384;
+/// Positions read in one go, and how many such pieces are mixed together.
+const PIECE: usize = 8192;
+const POOL: usize = 2048;
 const INPUTS: usize = 768 * HIDDEN;
 const OUT: usize = INPUTS + HIDDEN;
 const BIAS: usize = OUT + BUCKETS * 2 * HIDDEN;
@@ -73,34 +76,51 @@ fn save(w: &[f32], path: &str) {
     std::fs::write(path, out).unwrap();
 }
 
+/// Appends `n` records of `file`, starting at record `at`.
+fn read(file: &mut File, at: usize, n: usize, data: &mut Vec<Record>) {
+    let old = data.len();
+    data.reserve(n);
+    file.seek(SeekFrom::Start(at as u64 * 32)).unwrap();
+    // Record is plain data without invalid bit patterns.
+    unsafe { file.read_exact(std::slice::from_raw_parts_mut(data.as_mut_ptr().add(old) as *mut u8, n * 32)).unwrap(); data.set_len(old + n); }
+}
+
+fn shuffle<T>(items: &mut [T], random: &mut Random) {
+    for i in (1..items.len()).rev() { items.swap(i, (random.next() * (i + 1) as f64) as usize); }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let (epochs, threads): (usize, usize) = (a[2].parse().unwrap(), a[3].parse().unwrap());
     let mut random = Random(7);
-    let mut data: Vec<Record> = Vec::new();
-    for file in &a[4..] {
-        use std::io::Read;
-        let mut f = std::fs::File::open(file).unwrap();
-        let n = f.metadata().unwrap().len() as usize / 32;
-        let old = data.len();
-        data.reserve_exact(n);
-        // Record is plain data without invalid bit patterns.
-        unsafe { f.read_exact(std::slice::from_raw_parts_mut(data.as_mut_ptr().add(old) as *mut u8, n * 32)).unwrap(); data.set_len(old + n); }
-    }
+    let mut files: Vec<File> = a[4..].iter().map(|f| File::open(f).unwrap()).collect();
+    let sizes: Vec<usize> = files.iter().map(|f| f.metadata().unwrap().len() as usize / 32).collect();
     // The last positions are whole games the network never sees.
-    let held = data.split_off(data.len() - (data.len() / 50).min(400_000));
-    for i in (1..data.len()).rev() { data.swap(i, (random.next() * (i + 1) as f64) as usize); }
-    println!("{} positions, {} held back", data.len(), held.len());
+    let last = sizes.len() - 1;
+    let keep = (sizes.iter().sum::<usize>() / 50).min(400_000).min(sizes[last] / 2);
+    let mut held = Vec::new();
+    read(&mut files[last], sizes[last] - keep, keep, &mut held);
+    // Every epoch reads the pieces in a new order, POOL at a time, and mixes
+    // each pool, so memory use does not grow with the data.
+    let mut pieces: Vec<(usize, usize)> = sizes.iter().enumerate().flat_map(|(f, &n)| { let n = if f == last { n - keep } else { n }; (0..n / PIECE).map(move |i| (f, i * PIECE)) }).collect();
+    assert!(!pieces.is_empty(), "too little data");
+    let batches: usize = pieces.chunks(POOL).map(|c| c.len() * PIECE / BATCH).sum();
+    println!("{} positions, {} held back", batches * BATCH, held.len());
     let mut w: Vec<f32> = (0..ALL).map(|i| if i >= BIAS || (INPUTS..OUT).contains(&i) { 0.0 } else if i < INPUTS { (random.next() as f32 - 0.5) * 0.12 } else { (random.next() as f32 - 0.5) * 0.1 }).collect();
     let (mut m, mut v) = (vec![0f32; ALL], vec![0f32; ALL]);
     let mut grads: Vec<Vec<f32>> = (0..threads).map(|_| vec![0f32; ALL]).collect();
-    let (batches, start) = (data.len() / BATCH, Instant::now());
+    let start = Instant::now();
+    let mut data: Vec<Record> = Vec::with_capacity(POOL.min(pieces.len()) * PIECE);
     let mut count = 0;
     for epoch in 1..=epochs {
         let mut total = 0.0;
-        for b in 0..batches {
+        shuffle(&mut pieces, &mut random);
+        for pool in pieces.chunks(POOL) {
+            data.clear();
+            for &(f, at) in pool { read(&mut files[f], at, PIECE, &mut data); }
+            shuffle(&mut data, &mut random);
+        for batch in data.chunks_exact(BATCH) {
             count += 1;
-            let batch = &data[b * BATCH..(b + 1) * BATCH];
             let part = BATCH.div_ceil(threads);
             total += thread::scope(|s| { let w = &w; let jobs: Vec<_> = grads.iter_mut().zip(batch.chunks(part)).map(|(g, r)| s.spawn(move || { g.fill(0.0); unsafe { learn(w, g, r, true) } })).collect(); jobs.into_iter().map(|j| j.join().unwrap()).sum::<f64>() });
             // The learning rate falls along a half cosine.
@@ -113,6 +133,7 @@ fn main() {
             for other in rest { for (x, y) in g.iter_mut().zip(other.iter()) { *x += y; } }
             for x in g.iter_mut() { *x /= BATCH as f32; }
             unsafe { step(&mut w, &mut m, &mut v, g, rate, 1.98); }
+        }
         }
         let check: f64 = thread::scope(|s| { let w = &w; let jobs: Vec<_> = held.chunks(held.len().div_ceil(threads)).map(|r| s.spawn(move || unsafe { learn(w, &mut [], r, false) })).collect(); jobs.into_iter().map(|j| j.join().unwrap()).sum() });
         println!("epoch {epoch}: {:.6} / {:.6}  {:.0} s", total / (batches * BATCH) as f64, check / held.len() as f64, start.elapsed().as_secs_f64());
