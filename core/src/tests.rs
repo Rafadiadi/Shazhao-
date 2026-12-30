@@ -37,7 +37,7 @@ fn games_are_played_kept_and_saved() {
     let core = fresh("play");
     let mut moves: Vec<String> = vec!["e2e4".into()];
     let reply = ask(&core, "reply", json!({ "moves": moves, "level": 3 }));
-    moves.push(reply.as_str().unwrap().into());
+    moves.push(reply["move"].as_str().unwrap().into());
     ask(&core, "keep", json!({ "level": 3, "side": 0, "moves": moves }));
     assert_eq!(ask(&core, "home", json!({}))["next"], "continue");
     assert!(core.call("finish", json!({ "level": 3, "moves": moves }), &|_| {}).is_err());
@@ -95,4 +95,41 @@ fn players_from_version_0_1_keep_indonesian() {
     ask(&core, "settings", json!({ "settings": { "name": "Ana", "language": "" } }));
     assert_eq!(Core::new(folder, PathBuf::new()).language(), "");
     assert_eq!(fresh("language").language(), "");
+}
+
+#[test]
+fn clocks_count_and_decide_games() {
+    let clock = Clock::parse("3+2").unwrap();
+    // The first two moves are free; later ones cost their time and earn two seconds.
+    assert_eq!(clock.left(&[9000, 9000, 5000, 1000, 3000], 0), 180_000 - 5000 - 3000 + 4000);
+    assert_eq!(clock.left(&[9000, 9000, 5000, 1000, 3000], 1), 180_000 - 1000 + 2000);
+    assert_eq!(["1+0", "2+1", "3+2"].map(|t| Clock::parse(t).unwrap().bullet()), [true, true, false]);
+    assert_eq!(["", "5", "0+5", "x+1", "-3+0"].map(Clock::parse), [None; 5]);
+    // The opponent never spends more than it has.
+    let hurry = Clock::parse("1+0").unwrap();
+    for spent in [59_000, 59_900, 70_000] { assert!(hurry.pace(&[0, 0, spent, 1000], 1.0) <= 130); }
+
+    let core = fresh("clock");
+    let moves = ["e2e4", "e7e5", "g1f3"];
+    ask(&core, "keep", json!({ "level": 9, "side": 0, "moves": moves, "tempo": "1+0", "spent": [0, 0, 800], "used": 300 }));
+    let current = ask(&core, "home", json!({}))["current"].clone();
+    assert_eq!((current["tempo"].clone(), current["used"].clone(), current["spent"][2].clone()), (json!("1+0"), json!(300), json!(800)));
+    let start = std::time::Instant::now();
+    let reply = ask(&core, "reply", json!({ "level": 9, "moves": moves, "tempo": "1+0", "spent": [0, 0, 800] }));
+    assert!(reply["pace"].as_u64().unwrap() < 2000 && start.elapsed().as_millis() < 3000);
+    // Black is to move, so Black's flag falls and White wins.
+    let end = ask(&core, "finish", json!({ "level": 9, "side": 0, "moves": moves, "tempo": "1+0", "spent": [0, 0, 800], "flagged": true, "date": "2026-12-30" }));
+    assert_eq!((end["result"].clone(), end["reason"].clone()), (json!("1-0"), json!("over-time")));
+    let file = std::fs::read_dir(core.games_folder()).unwrap().next().unwrap().unwrap().path();
+    assert!(std::fs::read_to_string(file).unwrap().contains("[TimeControl \"60+0\"]"));
+    assert_eq!(ask(&core, "levels", json!({}))["tempo"], "1+0");
+    assert_eq!(ask(&core, "review", json!({ "id": end["id"] }))["game"]["spent"][2], 800);
+    // Without a clock no flag can fall.
+    assert!(core.call("finish", json!({ "level": 9, "moves": moves, "flagged": true }), &|_| {}).is_err());
+}
+
+#[test]
+fn games_from_before_the_clock_still_open() {
+    let old: Data = serde_json::from_str(r#"{"current":{"level":2,"side":0,"moves":["e2e4"]},"games":[{"id":"1","date":"2026-12-29","day":1,"white":"A","black":"B","side":0,"level":2,"start":"","moves":["e2e4"],"result":"1-0","review":null}]}"#).unwrap();
+    assert!(old.current.unwrap().tempo.is_empty() && old.games[0].spent.is_empty());
 }

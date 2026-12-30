@@ -11,7 +11,11 @@ pub struct Settings { pub name: String, pub language: String, pub sound: bool, p
 impl Default for Settings { fn default() -> Settings { Settings { name: String::new(), language: String::new(), sound: true, coordinates: true, show_moves: true, save_games: true } } }
 
 #[derive(Clone, Serialize, Deserialize)]
-pub struct Current { pub level: usize, pub side: usize, pub moves: Vec<String> }
+pub struct Current { pub level: usize, pub side: usize, pub moves: Vec<String>,
+    /// As in `Game`.
+    #[serde(default)] pub tempo: String, #[serde(default)] pub spent: Vec<u32>,
+    /// Milliseconds already used for the move being thought about.
+    #[serde(default)] pub used: u32 }
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Game {
@@ -22,6 +26,8 @@ pub struct Game {
     pub level: usize,
     /// Empty for the usual starting position.
     pub start: String, pub moves: Vec<String>, pub result: String, pub review: Option<Review>,
+    /// Such as "5+0", empty without a clock, and the milliseconds each move took.
+    #[serde(default)] pub tempo: String, #[serde(default)] pub spent: Vec<u32>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

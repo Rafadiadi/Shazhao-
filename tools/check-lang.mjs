@@ -10,6 +10,6 @@ const used = new Set();
 for (const f of readdirSync(new URL('ui/js/', root))) { const code = read(`ui/js/${f}`); for (const m of code.matchAll(/\bt\('([^']+)'/g)) used.add(m[1]); for (const m of code.matchAll(/(>|\s|,|\()'([A-Z][a-z]+ [a-z][^']*)'/g)) fail(`${f}: untranslated "${m[2]}"`); }
 for (const f of ['engine/src/coach.rs', 'engine/src/position.rs', 'engine/src/pgn.rs', 'core/src/lib.rs', 'core/src/store.rs', 'app/src/main.rs']) for (const m of read(f).matchAll(/"((?:why|slip|hint|over|error)-[a-z0-9-]+)[|"]/g)) used.add(m[1]);
 for (const key of used) if (!keys.has(key)) fail(`${key} is used but has no text`);
-const dynamic = /^(nav|level)-|^(skakmat|kena|bidak|garpu|taktik|untung|posisi)|^(mateIn\d|hangingPiece|fork|pin|skewer|discoveredAttack|deflection|trappedPiece|backRankMate|promotion|defensiveMove|attraction|endgame)$/;
+const dynamic = /^(nav|level|tempo)-|^(skakmat|kena|bidak|garpu|taktik|untung|posisi)|^(mateIn\d|hangingPiece|fork|pin|skewer|discoveredAttack|deflection|trappedPiece|backRankMate|promotion|defensiveMove|attraction|endgame)$/;
 for (const key of keys) if (!used.has(key) && !dynamic.test(key)) fail(`${key} is never used`);
 console.log(bad ? `${bad} problems` : `${files.length} languages, ${keys.size} texts, all complete`); process.exit(bad ? 1 : 0);

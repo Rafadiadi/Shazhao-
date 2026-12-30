@@ -38,13 +38,13 @@ impl Random {
     }
 }
 
-/// `level` counts from 1.
-pub fn choose(engine: &mut Searcher, p: &Position, earlier: &[u64], level: usize, seed: u64) -> Option<Move> {
+/// `level` counts from 1. With a clock, `time` is what the move may take.
+pub fn choose(engine: &mut Searcher, p: &Position, earlier: &[u64], level: usize, seed: u64, time: Option<Duration>) -> Option<Move> {
     let moves = legal(p);
     if moves.len() < 2 { return moves.first().copied(); }
     let level = &LEVELS[level.clamp(1, LEVELS.len()) - 1];
     if level.depth == 0 {
-        return engine.search(p, earlier, Limits { time: Some(Duration::from_millis(900)), ..Default::default() }, |_| {}).pv.first().copied();
+        return engine.search(p, earlier, Limits { time: Some(time.unwrap_or(Duration::from_millis(900))), ..Default::default() }, |_| {}).pv.first().copied();
     }
     let mut random = Random(seed);
     let depth = if random.next() < level.blind { 1 } else { level.depth };
@@ -53,7 +53,7 @@ pub fn choose(engine: &mut Searcher, p: &Position, earlier: &[u64], level: usize
     keys.push(p.key);
     let mut scored: Vec<(Move, f64)> = if depth >= 4 {
         // Strong levels choose among the best few moves only.
-        engine.several(p, earlier, Limits { depth, ..Default::default() }, 6).into_iter().map(|line| (line.pv[0], line.score as f64)).collect()
+        engine.several(p, earlier, Limits { depth, time: time.map(|t| t / 6), ..Default::default() }, 6).into_iter().map(|line| (line.pv[0], line.score as f64)).collect()
     } else { moves.into_iter().map(|m| {
         let next = p.play(m).unwrap();
         // Blind: the move looks good on the board, the answer is not considered.

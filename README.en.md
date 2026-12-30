@@ -22,6 +22,7 @@ Every finished game is also saved as a PGN file in your Documents folder, under 
 ## What it does
 
 - **Play** against nine opponents of rising strength. Hints appear only when you ask: first a question, then the piece, then the move.
+- **Chess clocks:** bullet (1+0, 2+1), blitz (3+2, 5+0), rapid (10+0, 15+10), or no clock. Hints are available in rapid and without a clock. The review also shows where your time went and which moves were rushed.
 - **Review** shows at most three key moments of a game. You look for the better move first and see the explanation after. Games from Chess.com, Lichess, or Crescendo can be brought in as PGN.
 - **Practice** repeats your own mistakes after 1, 3, 7, 16, and 35 days. There are also 6,809 puzzles in 15 themes, rated 400 to 2199.
 - **Progress** shows which kinds of mistakes you make most and whether they are getting rarer.

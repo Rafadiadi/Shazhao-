@@ -22,6 +22,7 @@ Setiap partai yang selesai juga disimpan sebagai berkas PGN di folder Dokumen, S
 ## Isinya
 
 - **Main** melawan sembilan lawan bertingkat. Petunjuk hanya muncul kalau diminta: pertama sebuah pertanyaan, lalu bidaknya, baru langkahnya.
+- **Jam catur:** bullet (1+0, 2+1), blitz (3+2, 5+0), rapid (10+0, 15+10), atau tanpa jam. Petunjuk tersedia di rapid dan tanpa jam. Ulasannya juga menunjukkan ke mana waktumu habis dan langkah mana yang terlalu buru-buru.
 - **Ulasan** menunjukkan paling banyak tiga momen penting dalam satu partai. Kamu mencari langkah yang lebih baik dulu, baru melihat penjelasannya. Partai dari Chess.com, Lichess, atau Crescendo bisa dibawa masuk sebagai PGN.
 - **Latihan** mengulang kesalahanmu sendiri setelah 1, 3, 7, 16, dan 35 hari. Ada juga 6.809 soal dalam 15 tema, dengan tingkat 400 sampai 2199.
 - **Perkembangan** menunjukkan jenis kesalahan yang paling sering dan apakah sudah membaik.

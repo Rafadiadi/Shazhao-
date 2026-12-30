@@ -2,6 +2,7 @@ import { t, said } from './text.js';
 import { h, call, attempt, confirmBox } from './base.js';
 import { Board, moveList } from './board.js';
 import { go } from './app.js';
+import { tempoName, moveTime, gameTime } from './clock.js';
 
 export async function games(options) {
   if (options.id) return review(options.id);
@@ -14,7 +15,7 @@ export async function games(options) {
     list.length > 0 && h('ul', { class: 'list' }, list.map(g => {
       const won = g.result === ['1-0', '0-1'][g.side], drawn = g.result === '1/2-1/2';
       return h('li', {},
-        h('div', {}, h('button', { class: 'open', onclick: () => go('ulasan', { id: g.id }) }, `${g.white} – ${g.black}`), h('div', { class: 'soft' }, t('games-length', g.date, Math.ceil(g.moves / 2)))),
+        h('div', {}, h('button', { class: 'open', onclick: () => go('ulasan', { id: g.id }) }, `${g.white} – ${g.black}`), h('div', { class: 'soft' }, t('games-length', g.date, Math.ceil(g.moves / 2)), g.tempo && `, ${tempoName(g.tempo)}`)),
         h('span', {}, g.result === '*' ? t('result-none') : won ? t('result-won') : drawn ? t('draw') : t('result-lost')),
         h('span', { class: 'soft' }, g.reviewed ? g.accuracy ? t('games-accuracy', Math.round(g.accuracy)) : t('games-reviewed') : t('games-unread')),
         h('button', { class: 'link', 'aria-label': t('games-delete-label', g.white, g.black), onclick: async () => { if (await confirmBox(t('games-delete'), t('games-delete-text'), t('delete'))) { await attempt(() => call('delete_game', { id: g.id })); go('ulasan'); } } }, t('delete')));
@@ -73,9 +74,10 @@ async function review(id) {
       const reveal = () => {
         done.add(m); board.onmove = null;
         board.show(m.fen, { marks: [m.best.slice(0, 2), m.best.slice(2, 4)], quiet: true });
-        fill(h('h2', {}, said(m.why.title)), h('p', {}, t('review-you-played', m.played_san, said(m.why.text))), h('div', { class: 'answer' }, h('h3', {}, t('review-better', m.best_san)), h('p', {}, said(m.why.better))), h('p', { class: 'soft' }, t('review-returns')), h('div', { class: 'row' }, next()));
+        fill(h('h2', {}, said(m.why.title)), h('p', {}, t('review-you-played', m.played_san, said(m.why.text))), clocked(m), h('div', { class: 'answer' }, h('h3', {}, t('review-better', m.best_san)), h('p', {}, said(m.why.better))), h('p', { class: 'soft' }, t('review-returns')), h('div', { class: 'row' }, next()));
       };
-      const ask = text => fill(h('h2', {}, t('review-played-at', number(m.ply), m.played_san)), h('p', {}, text), h('div', { class: 'row' }, h('button', { class: 'button', onclick: reveal }, t('show-answer'))));
+      const clocked = m => { const text = moveTime(game, m.ply); return text && h('p', { class: 'soft' }, text); };
+      const ask = text => fill(h('h2', {}, t('review-played-at', number(m.ply), m.played_san)), h('p', {}, text), clocked(m), h('div', { class: 'row' }, h('button', { class: 'button', onclick: reveal }, t('show-answer'))));
       const answer = move => attempt(async () => {
         ask(t('checking'));
         if (move === m.played) { start(); return ask(t('review-same')); }
@@ -101,6 +103,7 @@ async function review(id) {
       const [mine, theirs] = [r.accuracy[side], r.accuracy[1 - side]];
       fill(
         h('p', {}, mine ? t('review-accuracy', Math.round(mine), Math.round(theirs)) : t('review-short'), !r.moments.length && t('review-clean')),
+        gameTime(game, sans) && h('p', {}, gameTime(game, sans)),
         graph(r.chances, side, ply, jump), moveList(sans, ply, jump, slips),
         h('div', { class: 'row' }, h('button', { class: 'button', disabled: ply === 0, onclick: () => jump(ply - 1) }, t('back')), h('button', { class: 'button', disabled: ply === fens.length - 1, onclick: () => jump(ply + 1) }, t('forward'))),
         h('p', { class: 'soft' }, t('review-legend')));

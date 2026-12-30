@@ -1,7 +1,10 @@
 //! Everything behind the window: one `call` per action of the page, and one
 //! JSON file with the player's data.
 
+mod clock;
 mod store;
+
+use clock::Clock;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -102,6 +105,11 @@ struct Args {
     player: String,
     rival: String,
     resigned: bool,
+    /// The side to move ran out of time.
+    flagged: bool,
+    tempo: String,
+    spent: Vec<u32>,
+    used: u32,
     failed: bool,
     theme: String,
     settings: Option<Settings>,
@@ -124,8 +132,9 @@ impl Core {
             }
             "reply" => {
                 let played = follow(&a.start, &a.moves)?;
-                let m = self.think(|engine| play::choose(engine, played.last(), &played.earlier(), a.level, seed()));
-                Ok(json!(m.map(|m| m.to_string())))
+                let pace = Clock::parse(&a.tempo).map(|clock| clock.pace(&a.spent, play::Random(seed()).next()));
+                let m = self.think(|engine| play::choose(engine, played.last(), &played.earlier(), a.level, seed(), pace.map(Duration::from_millis)));
+                Ok(json!({ "move": m.map(|m| m.to_string()), "pace": pace.unwrap_or(450) }))
             }
             "hint" => {
                 let played = follow(&a.start, &a.moves)?;
@@ -136,14 +145,14 @@ impl Core {
             "keep" => {
                 // The game in progress survives closing the app.
                 let mut store = self.store.lock().unwrap();
-                store.data.current = (a.level > 0).then(|| Current { level: a.level, side: a.side, moves: a.moves.clone() });
+                store.data.current = (a.level > 0).then(|| Current { level: a.level, side: a.side, moves: a.moves.clone(), tempo: a.tempo.clone(), spent: a.spent.clone(), used: a.used });
                 store.save()?;
                 Ok(Value::Null)
             }
             "finish" => self.finish(&a),
             "import" => self.import(&a),
             "games" => Ok(json!(self.store.lock().unwrap().data.games.iter().rev().map(|g| json!({
-                "id": g.id, "date": g.date, "white": g.white, "black": g.black, "result": g.result, "side": g.side, "moves": g.moves.len(),
+                "id": g.id, "date": g.date, "white": g.white, "black": g.black, "result": g.result, "side": g.side, "moves": g.moves.len(), "tempo": g.tempo,
                 "accuracy": g.review.as_ref().and_then(|r| r.accuracy[g.side]), "reviewed": g.review.is_some(),
             })).collect::<Vec<_>>())),
             "review" => self.review(&a, progress),
@@ -209,7 +218,8 @@ impl Core {
             let last: Vec<&Game> = store.data.games.iter().rev().filter(|g| g.level == level).take(3).collect();
             if last.iter().copied().filter(|g| won(&g)).count() >= 2 { advice = level + 1; }
         }
-        json!({ "levels": rows, "advice": advice })
+        let tempo = store.data.games.iter().rev().find(|g| g.level > 0).map(|g| &g.tempo);
+        json!({ "levels": rows, "advice": advice, "tempo": tempo })
     }
 
     fn home(&self, a: &Args) -> Value {
@@ -235,8 +245,14 @@ impl Core {
 
     fn finish(&self, a: &Args) -> Result<Value, String> {
         let played = follow("", &a.moves)?;
+        let clock = Clock::parse(&a.tempo);
         let (result, reason) = match played.over() {
             Some(end) => end,
+            None if a.flagged && clock.is_some() => {
+                let (p, late) = (played.last(), played.last().side);
+                // A bare king cannot win, whatever the clock says.
+                if p.colours[1 - late].count_ones() == 1 { ("1/2-1/2", "over-time-draw") } else { (["0-1", "1-0"][late], "over-time") }
+            }
             None if a.resigned => ([ "0-1", "1-0" ][a.side.min(1)], "over-resign"),
             None => return Err("error-unfinished".into()),
         };
@@ -245,9 +261,10 @@ impl Core {
         let rival = a.rival.clone();
         let (white, black) = if a.side == WHITE { (player, rival) } else { (rival, player) };
         let id = store.new_id();
-        let game = Game { id: id.clone(), date: a.date.clone(), day: a.today, white, black, side: a.side.min(1), level: a.level, start: String::new(), moves: a.moves.clone(), result: result.into(), review: None };
+        let game = Game { id: id.clone(), date: a.date.clone(), day: a.today, white, black, side: a.side.min(1), level: a.level, start: String::new(), moves: a.moves.clone(), result: result.into(), review: None, tempo: a.tempo.clone(), spent: a.spent.clone() };
         // A copy as an ordinary file, where other chess programs can open it.
-        let file = pgn::Game { tags: [("Event", "Shazhao"), ("Date", &a.date.replace('-', ".")), ("White", &game.white), ("Black", &game.black), ("Result", result)].map(|(k, v)| (k.to_string(), v.to_string())).to_vec(), start: START.into(), moves: played.moves, result: result.into() };
+        let tempo = clock.map_or("-".into(), Clock::tag);
+        let file = pgn::Game { tags: [("Event", "Shazhao"), ("Date", &a.date.replace('-', ".")), ("White", &game.white), ("Black", &game.black), ("Result", result), ("TimeControl", &tempo)].map(|(k, v)| (k.to_string(), v.to_string())).to_vec(), start: START.into(), moves: played.moves, result: result.into() };
         let kept = store.data.settings.save_games && std::fs::create_dir_all(self.games_folder()).and_then(|_| std::fs::write(self.games_folder().join(format!("{}-{id}.pgn", a.date.replace(|c: char| !c.is_ascii_digit() && c != '-', ""))), pgn::write(&file))).is_ok();
         store.data.games.push(game);
         store.data.current = None;
@@ -264,7 +281,7 @@ impl Core {
         // Without a choice, the player's own name decides.
         let side = if a.side <= 1 { a.side } else if !store.data.settings.name.is_empty() && black.eq_ignore_ascii_case(&store.data.settings.name) { 1 } else { 0 };
         let id = store.new_id();
-        store.data.games.push(Game { id: id.clone(), date: tag("Date", &a.date).replace('.', "-"), day: a.today, white, black, side, level: 0, start: if game.start == START { String::new() } else { game.start.clone() }, moves: game.moves.iter().map(|m| m.to_string()).collect(), result: game.result.clone(), review: None });
+        store.data.games.push(Game { id: id.clone(), date: tag("Date", &a.date).replace('.', "-"), day: a.today, white, black, side, level: 0, start: if game.start == START { String::new() } else { game.start.clone() }, moves: game.moves.iter().map(|m| m.to_string()).collect(), result: game.result.clone(), review: None, tempo: String::new(), spent: vec![] });
         store.save()?;
         Ok(json!({ "id": id }))
     }
@@ -275,7 +292,7 @@ impl Core {
         let result = match game.review.clone() {
             Some(done) => done,
             None => {
-                let fresh = deep(|| review::review(&played.positions[0], &played.moves, Some(game.side), REVIEW_NODES, progress));
+                let fresh = deep(|| review::review(&played.positions[0], &played.moves, Some(game.side), Clock::parse(&game.tempo).is_some_and(Clock::bullet), REVIEW_NODES, progress));
                 let mut store = self.store.lock().unwrap();
                 for m in &fresh.moments {
                     if store.data.cards.iter().any(|c| c.fen == m.fen) { continue; }

@@ -48,7 +48,7 @@ fn main() {
                 running = Some(thread::Builder::new().stack_size(32 << 20).spawn(move || {
                     let start = std::time::Instant::now();
                     if level > 0 {
-                        let m = play::choose(&mut engine, &p, &keys, level, start.elapsed().subsec_nanos() as u64 ^ p.key ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_nanos() as u64));
+                        let m = play::choose(&mut engine, &p, &keys, level, start.elapsed().subsec_nanos() as u64 ^ p.key ^ std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_nanos() as u64), None);
                         println!("bestmove {}", m.map_or("0000".into(), |m| m.to_string()));
                         return engine;
                     }

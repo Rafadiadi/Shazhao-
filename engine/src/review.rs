@@ -1,6 +1,6 @@
 //! Reviews a finished game: accuracy, the moments that mattered, and one good move.
 
-use crate::{coach::{self, Explanation, Say}, movegen::legal, pgn::san, position::*, search::*};
+use crate::{coach::{self, Explanation, Say, Theme}, movegen::legal, pgn::san, position::*, search::*};
 use serde::{Deserialize, Serialize};
 use std::{sync::{atomic::{AtomicUsize, Ordering}, Mutex}, thread};
 
@@ -77,7 +77,8 @@ fn spread<T: Send>(count: usize, workers: usize, progress: &(dyn Fn(f64) + Sync)
 pub fn workers() -> usize { (thread::available_parallelism().map_or(4, |n| n.get()) / 2).clamp(1, 8) }
 
 /// `player` is the side to coach (0 White, 1 Black); None reviews both.
-pub fn review(start: &Position, moves: &[Move], player: Option<usize>, nodes: u64, progress: &(dyn Fn(f64) + Sync)) -> Review {
+/// `sharp` puts lost pieces and mates before the quieter mistakes.
+pub fn review(start: &Position, moves: &[Move], player: Option<usize>, sharp: bool, nodes: u64, progress: &(dyn Fn(f64) + Sync)) -> Review {
     let mut positions = vec![start.clone()];
     for &m in moves { let Some(next) = positions.last().unwrap().play(m) else { break }; positions.push(next); }
     let moves = &moves[..positions.len() - 1];
@@ -97,12 +98,14 @@ pub fn review(start: &Position, moves: &[Move], player: Option<usize>, nodes: u6
     let ours = |i: &usize| player.is_none_or(|side| positions[*i].side == side);
     let mut worst: Vec<usize> = (0..moves.len()).filter(ours).filter(|&i| losses[i] >= 8.0 && lines[i].pv.first().is_some_and(|&m| m != moves[i])).collect();
     worst.sort_by(|&a, &b| losses[b].total_cmp(&losses[a]));
-    worst.truncate(3);
-    worst.sort();
-    let moments = worst.into_iter().map(|i| {
+    worst.truncate(if sharp { 8 } else { 3 });
+    let mut moments: Vec<Moment> = worst.into_iter().map(|i| {
         let (p, best) = (&positions[i], lines[i].pv[0]);
         Moment { ply: i, fen: p.fen(), played: moves[i].to_string(), played_san: san(p, moves[i]), best: best.to_string(), best_san: san(p, best), loss: losses[i], why: coach::explain(p, moves[i], &lines[i], &lines[i + 1]) }
     }).collect();
+    if sharp { moments.sort_by_key(|m| !matches!(m.why.theme, Theme::SkakmatTerlewat | Theme::KenaSkakmat | Theme::BidakGratis | Theme::UntungTerlewat)); }
+    moments.truncate(3);
+    moments.sort_by_key(|m| m.ply);
     // The good move: the best one, when the second best was clearly worse.
     let candidates: Vec<usize> = (0..moves.len()).filter(ours).filter(|&i| {
         let p = &positions[i];
@@ -145,7 +148,7 @@ mod tests {
     #[test]
     fn a_lost_queen_is_the_moment() {
         let game = pgn::parse("1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O Nf6 5. d3 d6 6. Bg5 h6 7. Bh4 Qd7 8. Nc3 Qg4 9. h3 Qg6 10. Nh2 Qxg2+ 11. Kxg2 O-O 12. Nd5 Nxd5 13. exd5 1-0").unwrap();
-        let r = review(&Position::start(), &game.moves, Some(BLACK), 40_000, &|_| {});
+        let r = review(&Position::start(), &game.moves, Some(BLACK), false, 40_000, &|_| {});
         assert_eq!(r.chances.len(), 26);
         let m = r.moments.iter().find(|m| m.played_san == "Qxg2+").expect("the queen loss is found");
         assert_eq!(m.why.theme, coach::Theme::BidakGratis, "{:?}", m.why);

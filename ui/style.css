@@ -92,6 +92,15 @@ main { overflow: auto; padding: 2.2rem 2.6rem; outline: none; }
 input[type=radio], input[type=checkbox] { accent-color: var(--pine); width: 1.05rem; height: 1.05rem; margin: 0; align-self: center; }
 .levels input { accent-color: #fff; }
 
+.choices { display: flex; flex-wrap: wrap; gap: 1.4rem 3rem; max-width: 56rem; }
+.tempos .row { column-gap: 1rem; } .tempos b { min-width: 3.6rem; } .tempos .row label { min-width: 4.4rem; padding-right: 0; }
+.clocks { display: grid; gap: 4px; }
+.clocks div { display: flex; justify-content: space-between; align-items: baseline; background: var(--raised); padding: .35rem .8rem; font-size: 1.15rem; font-weight: 700; }
+.clocks [role=timer] { font-size: 1.9rem; font-weight: 800; line-height: 1.2; font-variant-numeric: lining-nums tabular-nums; }
+.clocks .on { background: var(--pine); color: #fff; }
+.clocks .low { background: #ecdcc0; } .clocks .on.low { background: var(--amber); }
+.clocks + p { margin-top: .6rem; }
+
 .moves { max-height: 15rem; overflow: auto; background: var(--raised); padding: .6rem .8rem; display: grid; grid-template-columns: 2.2rem 1fr 1fr; gap: .1rem .4rem; font-variant-numeric: lining-nums tabular-nums; align-content: start; }
 .moves span { color: var(--soft); }
 .moves button { border: 0; background: none; text-align: left; padding: .1rem .35rem; border-radius: 4px; font-weight: 500; }

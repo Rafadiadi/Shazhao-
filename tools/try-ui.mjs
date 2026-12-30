@@ -17,6 +17,21 @@ try {
   await b.click(words['nav-beranda']); await b.until('document.querySelector(".home")'); console.log('lanjut:', (await text()).split('\n')[0]);
   await b.click(words['home-continue-go']); await b.until('document.querySelectorAll(".moves button").length===2');
   await b.click(words['resign']); await b.run('document.querySelector("dialog .main").click()'); await b.until(`document.body.innerText.includes(${JSON.stringify(words['lost'])})`);
+  // A game with a clock: a move each, then the player's flag falls.
+  await b.click(words['nav-main']); await b.until('document.querySelector(".levels")'); await b.run('document.querySelector("[name=tempo][value=\\"3+2\\"]").click()'); await b.shot(`${out}/3a-waktu.png`);
+  await b.click(words['pick-start']); await b.until('document.querySelector(".clocks")'); await b.move('e2', 'e4', true); await b.until('document.querySelectorAll(".moves button").length===2');
+  await b.move('d2', 'd4', false); await b.until('document.querySelectorAll(".moves button").length===4'); await b.wait(1500); await b.shot(`${out}/3b-jam.png`);
+  const times = async () => (await b.run('return [...document.querySelectorAll("[role=timer]")].map(x=>x.textContent).join(" ")'));
+  console.log('jam:', await times(), '| petunjuk ditawarkan:', (await text()).includes(words['hint-ask-1']));
+  await b.click(words['nav-beranda']); await b.until('document.querySelector(".home")'); await b.click(words['home-continue-go']); await b.until('document.querySelector(".clocks")'); console.log('jam sesudah kembali:', await times());
+  const post = (name, args) => b.run(`return JSON.stringify(await (await fetch("/api/${name}",{method:"POST",body:${JSON.stringify(JSON.stringify({ today: 20000, date: '2026-12-30', ...args }))}})).json())`);
+  await b.click(words['nav-beranda']); await b.until('document.querySelector(".home")'); await b.wait(300);
+  await post('keep', { level: 1, side: 0, tempo: '1+0', moves: ['e2e4', 'e7e5'], spent: [0, 0], used: 58000 });
+  await b.click(words['nav-main']); await b.until(`document.body.innerText.includes(${JSON.stringify(words['over-time'])})`); await b.shot(`${out}/3c-habis.png`); console.log('waktu habis:', await times(), '| kalah:', (await text()).includes(words['lost']));
+  const timed = 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 e1g1 g8f6 d2d3 d7d6 c1g5 h7h6 g5h4 d8d7 b1c3 d7g4 h2h3 g4g6 f3h2 g6g2 g1g2 e8g8'.split(' ');
+  await post('finish', { level: 4, side: 1, player: words.you, rival: words['level-4'], tempo: '5+0', moves: timed, spent: timed.map((_, i) => i === 19 ? 900 : i === 17 ? 160000 : 4000), resigned: true });
+  await b.click(words['nav-ulasan']); await b.until('document.querySelector(".list")'); await b.run('document.querySelector(".list .open").click()'); await b.until('document.querySelector(".steps")', 60000);
+  console.log('ulasan berjam:', (await text()).split('\n').slice(-8).join(' / ')); await b.click(words['review-whole']); await b.shot(`${out}/3d-ulasan.png`); console.log((await text()).includes(words['time-half'].split('{')[0]));
   await b.click(words['nav-ulasan']); await b.click(words['games-import']); await b.until('document.querySelector("textarea")');
   await b.run('document.querySelector("textarea").value="[White \\"Budi\\"]\\n[Black \\"Saya\\"]\\n[Date \\"2026.12.20\\"]\\n\\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. O-O Nf6 5. d3 d6 6. Bg5 h6 7. Bh4 Qd7 8. Nc3 Qg4 9. h3 Qg6 10. Nh2 Qxg2+ 11. Kxg2 O-O 12. Nd5 Nxd5 13. exd5 1-0";document.querySelector("input[value=\\"1\\"]").checked=true');
   await b.shot(`${out}/4-ambil.png`); await b.click(words['import-go']);
